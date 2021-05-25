@@ -164,8 +164,13 @@ VAULT_PATHS=...
 
 Modify `SERVICES` in the first region-api manifest below to include or exclude addons you'd like to use
 
-`http://database-broker-api.akkeris-system,http://elasticache-broker-api.akkeris-system,http://s3-broker-api.akkeris-system,http://elasticsearch-broker-api.akkeris-system,http://cloudfront-broker-api.akkeris-system,http://mongodb-broker-api.akkeris-system,http://rabbitmq-broker-api.akkeris-system`
+For example if you installed all the brokers, set `SERVICES` to `http://database-broker-api.akkeris-system,http://elasticache-broker-api.akkeris-system,http://s3-broker-api.akkeris-system,http://elasticsearch-broker-api.akkeris-system,http://cloudfront-broker-api.akkeris-system,http://mongodb-broker-api.akkeris-system,http://rabbitmq-broker-api.akkeris-system`
 
+Create a region-api database on the akkeris database instance
+
+```
+createdb region-api
+```
 
 ```
 export SOME_SECRET=...
@@ -226,4 +231,53 @@ EOF
 [[TBD Add region-api manifest, this can be pulled from https://github.com/akkeris/region-api releases or look on dockerhub.]]
 
 
+### Step 7.  Setup Controller API
 
+**7.a Create the controller api.**
+
+```
+createdb controller-api
+```
+
+**7.b. Create A JWT Token 
+
+```
+openssl genrsa -out jwt-rs256-private-key.pem
+openssl rsa -pubout -in jwt-rs256-private-key.pem -out jwt-rs256-public-certificate.pem
+export JWT_RS256_PRIVATE_KEY=`cat jwt-rs256-private-key.pem`
+export JWT_RS256_PUBLIC_CERT=`cat jwt-rs256-public-certificate.pem`
+```
+
+**7.c. Create the configmap for the controller-api**
+
+```
+export ENCRYPT_KEY="123456789012345678901234" # must be 24 characters
+export AKKERIS_UI_URL="https://ui.domain.io" # The domain that the akkeris ui will exist at.
+export DEFAULT_GITHUB_USERNAME="" # User name of service account holder on github
+export DEFAULT_GITHUB_TOKEN="" # Personal access token generated for the service account on github must have repo_admin/repo_read scopes
+export AUTH_KEY= "SomeSecureSecret" # A shared secret used to authenticate other akkeris services
+```
+
+This assumes you're using an in-cluster docker registry to start gold master images, this registry does not have any authentication, if you're using a different registry set `DOCKER_REGISTRY_HOST` to the hostname of the registry (no https:// in front of it), and `DOCKER_REGISTRY_ORG` to be the organization that will hold the gold master images.  Finally, set `DOCKER_REGISTRY_AUTH` to the authorization JSON for docker (see https://docs.docker.com/engine/api/v1.39/#section/Authentication for authentication formats, this should be a JSON object).
+ 
+
+kubectl apply -f - <<EOF
+apiVersion: v1
+data:
+  DATABASE_URL: "${DATABASE_URL}/controller-api"
+  ENCRYPT_KEY: "${ENCRYPT_KEY}"
+  JWT_RS256_PRIVATE_KEY: "${JWT_RS256_PRIVATE_KEY}"
+  JWT_RS256_PUBLIC_CERT: "${JWT_RS256_PUBLIC_CERT}"
+  DS1_STACK_API: "http://region-api.akkeris-system"
+  US_SEATTLE_REGION_API: "http://region-api.akkeris-system"
+  DOCKER_REGISTRY_HOST: "http://registry.akkeris-system"
+  DOCKER_REGISTRY_ORG: "akkeris"
+  AUTH_KEY: "${AUTH_KEY}"
+kind: ConfigMap
+metadata:
+  name: controller-api
+  namespace: akkeris-system
+EOF
+```
+
+**7.c. Deploy the controller-api manifest
