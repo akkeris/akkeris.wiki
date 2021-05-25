@@ -260,7 +260,7 @@ export AUTH_KEY= "SomeSecureSecret" # A shared secret used to authenticate other
 
 This assumes you're using an in-cluster docker registry to start gold master images, this registry does not have any authentication, if you're using a different registry set `DOCKER_REGISTRY_HOST` to the hostname of the registry (no https:// in front of it), and `DOCKER_REGISTRY_ORG` to be the organization that will hold the gold master images.  Finally, set `DOCKER_REGISTRY_AUTH` to the authorization JSON for docker (see https://docs.docker.com/engine/api/v1.39/#section/Authentication for authentication formats, this should be a JSON object).
  
-
+```
 kubectl apply -f - <<EOF
 apiVersion: v1
 data:
